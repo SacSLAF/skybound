@@ -1,0 +1,287 @@
+/* Table Styles */
+.table-container {
+    background: var(--background-white);
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-light);
+    overflow: hidden;
+    margin-bottom: 25px;
+}
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.data-table thead {
+    background: linear-gradient(135deg, var(--primary-color), var(--primary-light));
+}
+
+.data-table thead th {
+    color: white;
+    font-weight: 600;
+    text-align: left;
+    padding: 15px;
+    border: none;
+    font-family: var(--font-family-primary);
+}
+
+.data-table tbody tr {
+    border-bottom: 1px solid var(--border-color);
+    transition: var(--transition);
+}
+
+.data-table tbody tr:hover {
+    background: var(--background-light);
+}
+
+.data-table tbody td {
+    padding: 15px;
+    color: var(--text-primary);
+    vertical-align: middle;
+}
+
+.data-table tbody tr:last-child {
+    border-bottom: none;
+}
+
+/* Table Actions */
+.table-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.action-btn {
+    padding: 6px 12px;
+    border: none;
+    border-radius: var(--border-radius-sm);
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: var(--transition);
+    text-decoration: none;
+}
+
+.action-btn.view {
+    background: rgba(2, 119, 189, 0.1);
+    color: var(--secondary-color);
+}
+
+.action-btn.view:hover {
+    background: rgba(2, 119, 189, 0.2);
+}
+
+.action-btn.edit {
+    background: rgba(249, 168, 37, 0.1);
+    color: var(--warning-color);
+}
+
+.action-btn.edit:hover {
+    background: rgba(249, 168, 37, 0.2);
+}
+
+.action-btn.delete {
+    background: rgba(198, 40, 40, 0.1);
+    color: var(--error-color);
+}
+
+.action-btn.delete:hover {
+    background: rgba(198, 40, 40, 0.2);
+}
+
+.action-btn.export {
+    background: rgba(46, 125, 50, 0.1);
+    color: var(--success-color);
+}
+
+.action-btn.export:hover {
+    background: rgba(46, 125, 50, 0.2);
+}
+
+/* Status Badges */
+.status-badge {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.status-active {
+    background: rgba(46, 125, 50, 0.1);
+    color: var(--success-color);
+}
+
+.status-inactive {
+    background: rgba(158, 158, 158, 0.1);
+    color: var(--text-light);
+}
+
+.status-pending {
+    background: rgba(249, 168, 37, 0.1);
+    color: var(--warning-color);
+}
+
+/* Avatar in Tables */
+.table-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary-color), var(--primary-light));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-secondary);
+}
+
+.empty-state i {
+    font-size: 3rem;
+    margin-bottom: 20px;
+    color: var(--border-color);
+}
+
+.empty-state h3 {
+    font-family: var(--font-family-primary);
+    font-size: 1.3rem;
+    margin-bottom: 10px;
+    color: var(--text-primary);
+}
+
+.empty-state p {
+    max-width: 400px;
+    margin: 0 auto 20px;
+}
+
+/* Pagination */
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    padding: 20px;
+    background: var(--background-white);
+    border-top: 1px solid var(--border-color);
+}
+
+.pagination-btn {
+    padding: 8px 15px;
+    border: 1px solid var(--border-color);
+    background: var(--background-white);
+    color: var(--text-secondary);
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    transition: var(--transition);
+    font-size: 0.9rem;
+}
+
+.pagination-btn:hover:not(:disabled) {
+    background: var(--background-light);
+    border-color: var(--text-light);
+}
+
+.pagination-btn.active {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+.pagination-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.pagination-info {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+}
+
+/* Search Box */
+.search-box {
+    position: relative;
+    max-width: 300px;
+}
+
+.search-box input {
+    width: 100%;
+    padding: 10px 15px 10px 40px;
+    border: 2px solid var(--border-color);
+    border-radius: var(--border-radius-sm);
+    font-size: 0.9rem;
+    transition: var(--transition);
+}
+
+.search-box input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+}
+
+.search-box i {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-light);
+}
+
+/* Export Options */
+.export-options {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.export-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px;
+    background: var(--background-white);
+    border: 2px solid var(--border-color);
+    border-radius: var(--border-radius);
+    cursor: pointer;
+    transition: var(--transition);
+    flex: 1;
+    min-width: 200px;
+}
+
+.export-option:hover {
+    border-color: var(--primary-color);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-light);
+}
+
+.export-option i {
+    font-size: 1.5rem;
+    color: var(--primary-color);
+}
+
+.export-info h4 {
+    font-family: var(--font-family-primary);
+    font-size: 1rem;
+    margin-bottom: 5px;
+    color: var(--text-primary);
+}
+
+.export-info p {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
