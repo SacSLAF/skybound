@@ -144,4 +144,4 @@ $camp_filter = ($admin_role == 'camp_admin' && $camp_id) ? $camp_id : null;
             </header>
             
             <!-- Content Area -->
-            <main class="content-area"></main>
+            <!-- <main class="content-area"></main> -->

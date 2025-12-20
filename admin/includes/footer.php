@@ -9,11 +9,11 @@
                     </div>
                     <div class="footer-right">
                         <div class="server-info">
-                            <span class="text-muted">
+                            <!-- <span class="text-muted">
                                 <i class="fas fa-server"></i> 
                                 Server: <?php echo $_SERVER['SERVER_SOFTWARE']; ?> | 
                                 PHP: <?php echo phpversion(); ?>
-                            </span>
+                            </span> -->
                         </div>
                     </div>
                 </div>
