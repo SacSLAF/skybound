@@ -1,4 +1,5 @@
 <?php
+ob_start();
 $page_title = 'Export Data';
 require_once 'includes/header.php';
 
@@ -238,6 +239,8 @@ function exportDailyRegistrations() {
     fclose($output);
     exit();
 }
+
+ob_flush();
 ?>
 
 <div class="content-area">

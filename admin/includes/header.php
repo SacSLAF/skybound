@@ -131,10 +131,10 @@ $camp_filter = ($admin_role == 'camp_admin' && $camp_id) ? $camp_id : null;
                 </div>
                 <div class="header-right">
                     <div class="header-actions">
-                        <button class="btn-notification">
+                        <!-- <button class="btn-notification">
                             <i class="fas fa-bell"></i>
                             <span class="notification-badge">3</span>
-                        </button>
+                        </button> -->
                         <div class="current-date">
                             <i class="fas fa-calendar"></i>
                             <span><?php echo date('F j, Y'); ?></span>

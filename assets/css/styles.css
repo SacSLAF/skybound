@@ -382,7 +382,7 @@ input:invalid:not(:placeholder-shown) ~ .input-validation .invalid-icon {
 }
 
 .btn-primary:hover {
-    background: linear-gradient(135deg, var(--primary-dark), var(--primary-color));
+    /* background: linear-gradient(135deg, var(--primary-dark), var(--primary-color)); */
     box-shadow: 0 6px 20px rgba(26, 35, 126, 0.4);
     transform: translateY(-2px);
 }

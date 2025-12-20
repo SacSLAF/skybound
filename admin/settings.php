@@ -1,125 +1,210 @@
 <?php
+// Start output buffering at the VERY top
+ob_start();
+
 $page_title = 'System Settings';
 require_once 'includes/header.php';
+require_once '../config/database.php';
+require_once '../classes/Database.php';
+require_once '../classes/Settings.php';
 
-// Check if user is superadmin
+// // Check if user is superadmin
 if ($admin_role != 'superadmin') {
     header('Location: dashboard.php');
     exit();
 }
 
-// Get system statistics
-$stats = $student->getStatistics();
-$total_schools = count($school->getAllSchools());
-$total_camps = count($camp->getAllCamps());
+// Initialize Settings class
+$settings_class = new Settings();
 
-// Get today's registrations
-$database->query("SELECT COUNT(*) as count FROM students WHERE DATE(created_at) = CURDATE()");
-$today_registrations = $database->single()['count'];
+// Initialize other classes (make sure these exist)
+$student = isset($student) ? $student : null;
+$school = isset($school) ? $school : null;
+$camp = isset($camp) ? $camp : null;
 
-// Get weekly registrations
-$database->query("SELECT COUNT(*) as count FROM students WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)");
-$weekly_registrations = $database->single()['count'];
+// Initialize Database for stats queries
+$database = new Database();
 
-// Get monthly registrations
-$database->query("SELECT COUNT(*) as count FROM students WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)");
-$monthly_registrations = $database->single()['count'];
+// Get system statistics safely
+$total_schools = 0;
+$total_camps = 0;
+$total_students = 0;
+$today_registrations = 0;
+$weekly_registrations = 0;
+$monthly_registrations = 0;
+$admin_count = 0;
 
-// Get admin count
-$database->query("SELECT COUNT(*) as count FROM admins");
-$admin_count = $database->single()['count'];
+try {
+    // Get total students count
+    if ($student && method_exists($student, 'getStatistics')) {
+        $stats = $student->getStatistics();
+        $total_students = $stats['total_students'] ?? 0;
+    } else {
+        $database->query("SELECT COUNT(*) as count FROM students");
+        $result = $database->single();
+        $total_students = $result['count'] ?? 0;
+    }
+    
+    // Get total schools
+    if ($school && method_exists($school, 'getAllSchools')) {
+        $total_schools = count($school->getAllSchools());
+    } else {
+        $database->query("SELECT COUNT(*) as count FROM schools");
+        $result = $database->single();
+        $total_schools = $result['count'] ?? 0;
+    }
+    
+    // Get total camps
+    if ($camp && method_exists($camp, 'getAllCamps')) {
+        $total_camps = count($camp->getAllCamps());
+    } else {
+        $database->query("SELECT COUNT(*) as count FROM camps");
+        $result = $database->single();
+        $total_camps = $result['count'] ?? 0;
+    }
+    
+    // Get today's registrations
+    $database->query("SELECT COUNT(*) as count FROM students WHERE DATE(created_at) = CURDATE()");
+    $result = $database->single();
+    $today_registrations = $result['count'] ?? 0;
+    
+    // Get weekly registrations
+    $database->query("SELECT COUNT(*) as count FROM students WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)");
+    $result = $database->single();
+    $weekly_registrations = $result['count'] ?? 0;
+    
+    // Get monthly registrations
+    $database->query("SELECT COUNT(*) as count FROM students WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)");
+    $result = $database->single();
+    $monthly_registrations = $result['count'] ?? 0;
+    
+    // Get admin count
+    $database->query("SELECT COUNT(*) as count FROM admins");
+    $result = $database->single();
+    $admin_count = $result['count'] ?? 0;
+    
+} catch (Exception $e) {
+    // Silently fail on stats, but continue
+    error_log("Error getting statistics: " . $e->getMessage());
+}
 
-// Get total students count
-$total_students = $stats['total_students'] ?? 0;
 // Handle settings update
+$errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $errors = [];
     $success = false;
 
     // Handle different setting groups
     if (isset($_POST['save_general'])) {
         // General settings update
-        $_SESSION['success_message'] = "General settings updated successfully.";
-        $success = true;
+        $general_settings = [
+            'site_name' => $_POST['site_name'] ?? '',
+            'site_title' => $_POST['site_title'] ?? '',
+            'timezone' => $_POST['timezone'] ?? 'Asia/Colombo',
+            'date_format' => $_POST['date_format'] ?? 'Y-m-d',
+            'records_per_page' => $_POST['records_per_page'] ?? 25,
+            'enable_registration' => isset($_POST['enable_registration']) ? 1 : 0
+        ];
+        
+        if ($settings_class->setMultiple($general_settings, 'general')) {
+            $_SESSION['success_message'] = "General settings updated successfully.";
+            $success = true;
+        } else {
+            $errors[] = "Failed to update general settings.";
+        }
+        
     } elseif (isset($_POST['save_email'])) {
         // Email settings update
-        if (!empty($_POST['smtp_host']) && !filter_var($_POST['smtp_host'], FILTER_VALIDATE_DOMAIN)) {
-            $errors[] = "Invalid SMTP host.";
-        }
-
-        if (!empty($_POST['smtp_port']) && !is_numeric($_POST['smtp_port'])) {
-            $errors[] = "SMTP port must be a number.";
-        }
-
         if (!empty($_POST['admin_email']) && !filter_var($_POST['admin_email'], FILTER_VALIDATE_EMAIL)) {
             $errors[] = "Invalid admin email address.";
         }
-
-        if (empty($errors)) {
-            $_SESSION['success_message'] = "Email settings updated successfully.";
-            $success = true;
+        
+        if (!empty($_POST['smtp_port']) && !is_numeric($_POST['smtp_port'])) {
+            $errors[] = "SMTP port must be a number.";
         }
+        
+        if (empty($errors)) {
+            $email_settings = [
+                'smtp_host' => $_POST['smtp_host'] ?? '',
+                'smtp_port' => $_POST['smtp_port'] ?? 587,
+                'smtp_username' => $_POST['smtp_username'] ?? '',
+                'smtp_password' => $_POST['smtp_password'] ?? '',
+                'smtp_encryption' => $_POST['smtp_encryption'] ?? 'tls',
+                'admin_email' => $_POST['admin_email'] ?? '',
+                'notification_email' => $_POST['notification_email'] ?? ''
+            ];
+            
+            if ($settings_class->setMultiple($email_settings, 'email')) {
+                $_SESSION['success_message'] = "Email settings updated successfully.";
+                $success = true;
+            } else {
+                $errors[] = "Failed to update email settings.";
+            }
+        }
+        
     } elseif (isset($_POST['save_security'])) {
         // Security settings update
         if (!empty($_POST['session_timeout']) && (!is_numeric($_POST['session_timeout']) || $_POST['session_timeout'] < 5)) {
             $errors[] = "Session timeout must be at least 5 minutes.";
         }
-
-        if (empty($errors)) {
-            $_SESSION['success_message'] = "Security settings updated successfully.";
-            $success = true;
+        
+        if (!empty($_POST['login_attempts']) && (!is_numeric($_POST['login_attempts']) || $_POST['login_attempts'] < 1)) {
+            $errors[] = "Login attempts must be at least 1.";
         }
+        
+        if (empty($errors)) {
+            $security_settings = [
+                'session_timeout' => $_POST['session_timeout'] ?? 30,
+                'login_attempts' => $_POST['login_attempts'] ?? 5,
+                'password_expiry' => $_POST['password_expiry'] ?? 90,
+                'two_factor_auth' => isset($_POST['two_factor_auth']) ? 1 : 0,
+                'ip_whitelist' => $_POST['ip_whitelist'] ?? ''
+            ];
+            
+            if ($settings_class->setMultiple($security_settings, 'security')) {
+                $_SESSION['success_message'] = "Security settings updated successfully.";
+                $success = true;
+            } else {
+                $errors[] = "Failed to update security settings.";
+            }
+        }
+        
     } elseif (isset($_POST['save_backup'])) {
         // Backup settings update
         if (!empty($_POST['backup_frequency']) && !in_array($_POST['backup_frequency'], ['daily', 'weekly', 'monthly'])) {
             $errors[] = "Invalid backup frequency.";
         }
-
+        
         if (empty($errors)) {
-            $_SESSION['success_message'] = "Backup settings updated successfully.";
-            $success = true;
+            $backup_settings = [
+                'auto_backup' => isset($_POST['auto_backup']) ? 1 : 0,
+                'backup_frequency' => $_POST['backup_frequency'] ?? 'daily',
+                'keep_backups' => $_POST['keep_backups'] ?? 30,
+                'backup_location' => $_POST['backup_location'] ?? '../backups/'
+            ];
+            
+            if ($settings_class->setMultiple($backup_settings, 'backup')) {
+                $_SESSION['success_message'] = "Backup settings updated successfully.";
+                $success = true;
+            } else {
+                $errors[] = "Failed to update backup settings.";
+            }
         }
     }
 
     // If success, redirect to clear POST data
     if ($success && empty($errors)) {
+        ob_end_clean();
         header('Location: settings.php');
         exit();
     }
 }
 
-// Get current settings (in a real app, these would come from database)
+// Get current settings from database
 $settings = [
-    'general' => [
-        'site_name' => 'Sky Bound Project',
-        'site_title' => 'Sri Lanka Air Force Educational Initiative',
-        'timezone' => 'Asia/Colombo',
-        'date_format' => 'Y-m-d',
-        'records_per_page' => 25,
-        'enable_registration' => true
-    ],
-    'email' => [
-        'smtp_host' => '',
-        'smtp_port' => 587,
-        'smtp_username' => '',
-        'smtp_password' => '',
-        'smtp_encryption' => 'tls',
-        'admin_email' => 'admin@skybound.lk',
-        'notification_email' => 'notifications@skybound.lk'
-    ],
-    'security' => [
-        'session_timeout' => 30,
-        'login_attempts' => 5,
-        'password_expiry' => 90,
-        'two_factor_auth' => false,
-        'ip_whitelist' => ''
-    ],
-    'backup' => [
-        'auto_backup' => true,
-        'backup_frequency' => 'daily',
-        'keep_backups' => 30,
-        'backup_location' => '../backups/'
-    ]
+    'general' => $settings_class->getAllByGroup('general'),
+    'email' => $settings_class->getAllByGroup('email'),
+    'security' => $settings_class->getAllByGroup('security'),
+    'backup' => $settings_class->getAllByGroup('backup')
 ];
 
 // Timezone options
@@ -131,14 +216,22 @@ $date_formats = [
     'd-m-Y' => '15-12-2024',
     'F j, Y' => 'December 15, 2024'
 ];
+
+// Now include the header.php (which probably starts output)
+// require_once 'includes/header.php';
+
+// Check for success message in session
+$success_message = isset($_SESSION['success_message']) ? $_SESSION['success_message'] : null;
+if ($success_message) {
+    unset($_SESSION['success_message']);
+}
 ?>
 
 <div class="content-area">
-    <?php if (isset($_SESSION['success_message'])): ?>
+    <?php if ($success_message): ?>
         <div class="alert alert-success">
             <i class="fas fa-check-circle"></i>
-            <?php echo $_SESSION['success_message'];
-            unset($_SESSION['success_message']); ?>
+            <?php echo htmlspecialchars($success_message); ?>
         </div>
     <?php endif; ?>
 
@@ -195,7 +288,7 @@ $date_formats = [
                                     <i class="fas fa-signature"></i> Site Name
                                 </label>
                                 <input type="text" id="site_name" name="site_name" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['general']['site_name']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['general']['site_name'] ?? 'Sky Bound Project'); ?>"
                                     placeholder="Sky Bound Project">
                             </div>
 
@@ -204,7 +297,7 @@ $date_formats = [
                                     <i class="fas fa-heading"></i> Site Title
                                 </label>
                                 <input type="text" id="site_title" name="site_title" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['general']['site_title']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['general']['site_title'] ?? 'Sri Lanka Air Force Educational Initiative'); ?>"
                                     placeholder="Sri Lanka Air Force Educational Initiative">
                             </div>
                         </div>
@@ -217,7 +310,7 @@ $date_formats = [
                                 <select id="timezone" name="timezone" class="form-control">
                                     <?php foreach ($timezones as $tz): ?>
                                         <option value="<?php echo $tz; ?>"
-                                            <?php echo $settings['general']['timezone'] == $tz ? 'selected' : ''; ?>>
+                                            <?php echo ($settings['general']['timezone'] ?? 'Asia/Colombo') == $tz ? 'selected' : ''; ?>>
                                             <?php echo $tz; ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -231,7 +324,7 @@ $date_formats = [
                                 <select id="date_format" name="date_format" class="form-control">
                                     <?php foreach ($date_formats as $format => $example): ?>
                                         <option value="<?php echo $format; ?>"
-                                            <?php echo $settings['general']['date_format'] == $format ? 'selected' : ''; ?>>
+                                            <?php echo ($settings['general']['date_format'] ?? 'Y-m-d') == $format ? 'selected' : ''; ?>>
                                             <?php echo $example; ?> (<?php echo $format; ?>)
                                         </option>
                                     <?php endforeach; ?>
@@ -245,10 +338,10 @@ $date_formats = [
                                     <i class="fas fa-list-ol"></i> Records Per Page
                                 </label>
                                 <select id="records_per_page" name="records_per_page" class="form-control">
-                                    <option value="10" <?php echo $settings['general']['records_per_page'] == 10 ? 'selected' : ''; ?>>10</option>
-                                    <option value="25" <?php echo $settings['general']['records_per_page'] == 25 ? 'selected' : ''; ?>>25</option>
-                                    <option value="50" <?php echo $settings['general']['records_per_page'] == 50 ? 'selected' : ''; ?>>50</option>
-                                    <option value="100" <?php echo $settings['general']['records_per_page'] == 100 ? 'selected' : ''; ?>>100</option>
+                                    <option value="10" <?php echo ($settings['general']['records_per_page'] ?? 25) == 10 ? 'selected' : ''; ?>>10</option>
+                                    <option value="25" <?php echo ($settings['general']['records_per_page'] ?? 25) == 25 ? 'selected' : ''; ?>>25</option>
+                                    <option value="50" <?php echo ($settings['general']['records_per_page'] ?? 25) == 50 ? 'selected' : ''; ?>>50</option>
+                                    <option value="100" <?php echo ($settings['general']['records_per_page'] ?? 25) == 100 ? 'selected' : ''; ?>>100</option>
                                 </select>
                             </div>
 
@@ -259,7 +352,7 @@ $date_formats = [
                                 <div class="form-check">
                                     <input type="checkbox" id="enable_registration" name="enable_registration"
                                         class="form-check-input" value="1"
-                                        <?php echo $settings['general']['enable_registration'] ? 'checked' : ''; ?>>
+                                        <?php echo !empty($settings['general']['enable_registration']) ? 'checked' : ''; ?>>
                                     <label for="enable_registration" class="form-check-label">
                                         Enable Public Registration
                                     </label>
@@ -291,7 +384,7 @@ $date_formats = [
                                     <i class="fas fa-server"></i> SMTP Host
                                 </label>
                                 <input type="text" id="smtp_host" name="smtp_host" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['email']['smtp_host']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['email']['smtp_host'] ?? ''); ?>"
                                     placeholder="smtp.gmail.com">
                             </div>
 
@@ -300,7 +393,7 @@ $date_formats = [
                                     <i class="fas fa-plug"></i> SMTP Port
                                 </label>
                                 <input type="number" id="smtp_port" name="smtp_port" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['email']['smtp_port']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['email']['smtp_port'] ?? '587'); ?>"
                                     placeholder="587">
                             </div>
                         </div>
@@ -311,7 +404,7 @@ $date_formats = [
                                     <i class="fas fa-user"></i> SMTP Username
                                 </label>
                                 <input type="text" id="smtp_username" name="smtp_username" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['email']['smtp_username']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['email']['smtp_username'] ?? ''); ?>"
                                     placeholder="your-email@gmail.com">
                             </div>
 
@@ -320,7 +413,7 @@ $date_formats = [
                                     <i class="fas fa-key"></i> SMTP Password
                                 </label>
                                 <input type="password" id="smtp_password" name="smtp_password" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['email']['smtp_password']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['email']['smtp_password'] ?? ''); ?>"
                                     placeholder="SMTP password">
                             </div>
                         </div>
@@ -331,9 +424,9 @@ $date_formats = [
                                     <i class="fas fa-lock"></i> Encryption
                                 </label>
                                 <select id="smtp_encryption" name="smtp_encryption" class="form-control">
-                                    <option value="none" <?php echo $settings['email']['smtp_encryption'] == 'none' ? 'selected' : ''; ?>>None</option>
-                                    <option value="ssl" <?php echo $settings['email']['smtp_encryption'] == 'ssl' ? 'selected' : ''; ?>>SSL</option>
-                                    <option value="tls" <?php echo $settings['email']['smtp_encryption'] == 'tls' ? 'selected' : ''; ?>>TLS</option>
+                                    <option value="none" <?php echo ($settings['email']['smtp_encryption'] ?? 'tls') == 'none' ? 'selected' : ''; ?>>None</option>
+                                    <option value="ssl" <?php echo ($settings['email']['smtp_encryption'] ?? 'tls') == 'ssl' ? 'selected' : ''; ?>>SSL</option>
+                                    <option value="tls" <?php echo ($settings['email']['smtp_encryption'] ?? 'tls') == 'tls' ? 'selected' : ''; ?>>TLS</option>
                                 </select>
                             </div>
 
@@ -342,7 +435,7 @@ $date_formats = [
                                     <i class="fas fa-envelope"></i> Admin Email
                                 </label>
                                 <input type="email" id="admin_email" name="admin_email" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['email']['admin_email']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['email']['admin_email'] ?? 'admin@skybound.lk'); ?>"
                                     placeholder="admin@example.com" required>
                             </div>
                         </div>
@@ -352,7 +445,7 @@ $date_formats = [
                                 <i class="fas fa-bell"></i> Notification Email
                             </label>
                             <input type="email" id="notification_email" name="notification_email" class="form-control"
-                                value="<?php echo htmlspecialchars($settings['email']['notification_email']); ?>"
+                                value="<?php echo htmlspecialchars($settings['email']['notification_email'] ?? 'notifications@skybound.lk'); ?>"
                                 placeholder="notifications@example.com">
                         </div>
                     </div>
@@ -383,7 +476,7 @@ $date_formats = [
                                     <i class="fas fa-hourglass-half"></i> Session Timeout (minutes)
                                 </label>
                                 <input type="number" id="session_timeout" name="session_timeout" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['security']['session_timeout']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['security']['session_timeout'] ?? '30'); ?>"
                                     min="5" max="1440">
                                 <div class="form-help">After how many minutes of inactivity users are logged out</div>
                             </div>
@@ -393,7 +486,7 @@ $date_formats = [
                                     <i class="fas fa-sign-in-alt"></i> Max Login Attempts
                                 </label>
                                 <input type="number" id="login_attempts" name="login_attempts" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['security']['login_attempts']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['security']['login_attempts'] ?? '5'); ?>"
                                     min="1" max="10">
                                 <div class="form-help">Number of failed login attempts before lockout</div>
                             </div>
@@ -405,7 +498,7 @@ $date_formats = [
                                     <i class="fas fa-calendar-times"></i> Password Expiry (days)
                                 </label>
                                 <input type="number" id="password_expiry" name="password_expiry" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['security']['password_expiry']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['security']['password_expiry'] ?? '90'); ?>"
                                     min="0" max="365">
                                 <div class="form-help">0 = never expire</div>
                             </div>
@@ -417,7 +510,7 @@ $date_formats = [
                                 <div class="form-check">
                                     <input type="checkbox" id="two_factor_auth" name="two_factor_auth"
                                         class="form-check-input" value="1"
-                                        <?php echo $settings['security']['two_factor_auth'] ? 'checked' : ''; ?>>
+                                        <?php echo !empty($settings['security']['two_factor_auth']) ? 'checked' : ''; ?>>
                                     <label for="two_factor_auth" class="form-check-label">
                                         Enable Two-Factor Authentication
                                     </label>
@@ -430,7 +523,7 @@ $date_formats = [
                                 <i class="fas fa-network-wired"></i> IP Whitelist
                             </label>
                             <textarea id="ip_whitelist" name="ip_whitelist" class="form-control"
-                                rows="3" placeholder="192.168.1.1&#10;10.0.0.0/24"><?php echo htmlspecialchars($settings['security']['ip_whitelist']); ?></textarea>
+                                rows="3" placeholder="192.168.1.1&#10;10.0.0.0/24"><?php echo htmlspecialchars($settings['security']['ip_whitelist'] ?? ''); ?></textarea>
                             <div class="form-help">One IP address or CIDR range per line. Leave empty to allow all.</div>
                         </div>
                     </div>
@@ -460,7 +553,7 @@ $date_formats = [
                                 <div class="form-check">
                                     <input type="checkbox" id="auto_backup" name="auto_backup"
                                         class="form-check-input" value="1"
-                                        <?php echo $settings['backup']['auto_backup'] ? 'checked' : ''; ?>>
+                                        <?php echo !empty($settings['backup']['auto_backup']) ? 'checked' : ''; ?>>
                                     <label for="auto_backup" class="form-check-label">
                                         Enable Automatic Backups
                                     </label>
@@ -472,9 +565,9 @@ $date_formats = [
                                     <i class="fas fa-history"></i> Backup Frequency
                                 </label>
                                 <select id="backup_frequency" name="backup_frequency" class="form-control">
-                                    <option value="daily" <?php echo $settings['backup']['backup_frequency'] == 'daily' ? 'selected' : ''; ?>>Daily</option>
-                                    <option value="weekly" <?php echo $settings['backup']['backup_frequency'] == 'weekly' ? 'selected' : ''; ?>>Weekly</option>
-                                    <option value="monthly" <?php echo $settings['backup']['backup_frequency'] == 'monthly' ? 'selected' : ''; ?>>Monthly</option>
+                                    <option value="daily" <?php echo ($settings['backup']['backup_frequency'] ?? 'daily') == 'daily' ? 'selected' : ''; ?>>Daily</option>
+                                    <option value="weekly" <?php echo ($settings['backup']['backup_frequency'] ?? 'daily') == 'weekly' ? 'selected' : ''; ?>>Weekly</option>
+                                    <option value="monthly" <?php echo ($settings['backup']['backup_frequency'] ?? 'daily') == 'monthly' ? 'selected' : ''; ?>>Monthly</option>
                                 </select>
                             </div>
                         </div>
@@ -485,7 +578,7 @@ $date_formats = [
                                     <i class="fas fa-save"></i> Keep Backups (days)
                                 </label>
                                 <input type="number" id="keep_backups" name="keep_backups" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['backup']['keep_backups']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['backup']['keep_backups'] ?? '30'); ?>"
                                     min="1" max="365">
                                 <div class="form-help">Number of days to keep backup files</div>
                             </div>
@@ -495,7 +588,7 @@ $date_formats = [
                                     <i class="fas fa-folder"></i> Backup Location
                                 </label>
                                 <input type="text" id="backup_location" name="backup_location" class="form-control"
-                                    value="<?php echo htmlspecialchars($settings['backup']['backup_location']); ?>"
+                                    value="<?php echo htmlspecialchars($settings['backup']['backup_location'] ?? '../backups/'); ?>"
                                     placeholder="../backups/">
                                 <div class="form-help">Relative path from system root</div>
                             </div>
@@ -570,7 +663,7 @@ $date_formats = [
                                 <table class="system-info">
                                     <tr>
                                         <td><strong>System Name:</strong></td>
-                                        <td>Sky Bound Project Management System</td>
+                                        <td><?php echo htmlspecialchars($settings['general']['site_name'] ?? 'Sky Bound Project'); ?></td>
                                     </tr>
                                     <tr>
                                         <td><strong>Version:</strong></td>
@@ -600,11 +693,11 @@ $date_formats = [
                                     </tr>
                                     <tr>
                                         <td><strong>Server Software:</strong></td>
-                                        <td><?php echo $_SERVER['SERVER_SOFTWARE']; ?></td>
+                                        <td><?php echo htmlspecialchars($_SERVER['SERVER_SOFTWARE'] ?? 'Unknown'); ?></td>
                                     </tr>
                                     <tr>
                                         <td><strong>Server Name:</strong></td>
-                                        <td><?php echo $_SERVER['SERVER_NAME']; ?></td>
+                                        <td><?php echo htmlspecialchars($_SERVER['SERVER_NAME'] ?? 'Unknown'); ?></td>
                                     </tr>
                                 </table>
                             </div>
