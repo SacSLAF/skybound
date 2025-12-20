@@ -180,7 +180,7 @@ if (isset($_GET['logout'])) {
                     </a>
                     
                     <div class="back-to-site">
-                        <a href="../index.php" class="back-link">
+                        <a href="../public/index.php" class="back-link">
                             <i class="fas fa-arrow-left"></i> Back to Main Site
                         </a>
                     </div>
